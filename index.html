@@ -306,12 +306,9 @@
       border-radius: 5px; padding: 0 8px;
       font-size: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       display: flex; align-items: center; justify-content: center; gap: 6px;
-      font-weight: 700; letter-spacing: 0.2px; cursor: pointer;
+      font-weight: 700; letter-spacing: 0.2px;
       white-space: nowrap;
-      transition: border-color 0.15s, background 0.15s;
     }
-    .date-ribbon-full:active { background: var(--border); }
-    .date-ribbon-full:hover { border-color: var(--blue); }
 
     .replay-controls-row {
       display: flex; align-items: center; justify-content: space-between; gap: 5px;
@@ -380,7 +377,7 @@
           <rect x="16" y="4" width="4" height="8" rx="1" fill="#089981"/>
         </svg>
         <span>XAUUSD</span>
-        <span style="font-size:9px; font-weight:700; background:var(--panel2); color:var(--blue); padding:1px 4px; border-radius:4px; border:1px solid var(--border);">v2.4</span>
+        <span style="font-size:9px; font-weight:700; background:var(--panel2); color:var(--blue); padding:1px 4px; border-radius:4px; border:1px solid var(--border);">v2.5</span>
       </span>
 
       <div class="group" id="tfGroup" style="gap:2px;">
@@ -397,10 +394,7 @@
     </div>
 
     <div class="group">
-      <input type="date" id="startDateInput" min="2026-01-01" max="2026-11-30" value="2026-11-02" />
-      <button class="btn" id="openGoToModalBtn" title="Go To Date & Time">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><circle cx="12" cy="15" r="1.5" fill="currentColor"/></svg>
-      </button>
+      <input type="datetime-local" id="startDateTimeInput" min="2026-01-01T00:00" max="2026-11-30T23:59" value="2026-11-02T19:00" title="เลือกวันที่และเวลาที่ต้องการย้ายไป (TH UTC+7)" style="max-width:142px; font-size:10.5px; padding:3px 5px;" />
       <select id="sessionSelect" title="Jump to Market Open">
         <option value="" selected>Sess</option>
         <option value="asia">Asia</option>
@@ -610,7 +604,7 @@
 
   <!-- Two-Tier Ergonomic Replay Deck -->
   <div class="replay-deck">
-    <div class="date-ribbon-full" id="dateTimeStatusText" title="Tap to Go To Date & Time">--/--/---- --:-- | End --/--/----</div>
+    <div class="date-ribbon-full" id="dateTimeStatusText">--/--/---- --:-- | End --/--/----</div>
 
     <div class="replay-controls-row">
       <button class="btn btn-green play-main-btn" id="playBtn">
@@ -715,30 +709,11 @@
     </div>
   </div>
 
-  <!-- Modal 3: Go To Date & Time -->
-  <div class="modal-backdrop" id="goToDateModal">
-    <div class="modal-card" style="max-width:320px;">
-      <div class="modal-header">
-        <b>Go To Date &amp; Time (TH UTC+7)</b>
-        <button class="btn" id="closeGoToModalBtn">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
-      </div>
-      <div style="display:flex; flex-direction:column; gap:10px; font-size:12px;">
-        <div style="color:var(--muted); font-size:11px;">เลือกวันและเวลาที่ต้องการตัดกราฟและกระโดดไปเริ่มทันที:</div>
-        <input type="datetime-local" id="goToDateTimeInput" value="2026-11-15T19:00" style="width:100%; padding:8px; font-size:13px;" />
-        <div style="display:flex; gap:6px;">
-          <button class="btn btn-blue" id="confirmGoToBtn" style="flex:1; padding:8px;">Jump to Candle</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <!-- Modal 4: Clear Cache & Force App Update -->
   <div class="modal-backdrop" id="cacheModal">
     <div class="modal-card" style="max-width:340px;">
       <div class="modal-header">
-        <b>App Update &amp; Cache (v2.4)</b>
+        <b>App Update &amp; Cache (v2.5)</b>
         <button class="btn" id="closeCacheModalBtn">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
@@ -2780,14 +2755,24 @@
     return `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
   }
 
+  function syncTopDateTimeInput(utcSec) {
+    const el = document.getElementById('startDateTimeInput');
+    if (!el || document.activeElement === el) return;
+    const d = new Date((utcSec + 7 * 3600) * 1000);
+    const pad = n => String(n).padStart(2, '0');
+    el.value = `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+  }
+
   function updateReplayDateTimePill() {
     if (m1Count === 0) {
       document.getElementById('dateTimeStatusText').textContent = 'No Data';
       return;
     }
-    const curFull = formatTHTimeFull(m1Time[current1mIndex]);
-    const endDateFull = formatTHDateFull(m1Time[m1Count - 1]);
-    document.getElementById('dateTimeStatusText').textContent = `${curFull}  |  End ${endDateFull}`;
+    const curSec = m1Time[current1mIndex];
+    const curFull = formatTHTimeFull(curSec);
+    const endFull = formatTHTimeFull(m1Time[m1Count - 1]);
+    document.getElementById('dateTimeStatusText').textContent = `${curFull}  |  End ${endFull}`;
+    syncTopDateTimeInput(curSec);
   }
 
   function rebuildAllCharts(fitView = false) {
@@ -3024,27 +3009,15 @@
     saveCurrentProfile();
   }
 
-  // Go To Date & Time Modal Handlers
-  document.getElementById('openGoToModalBtn').onclick = () => {
-    if (m1Count > 0) {
-      const d = new Date((m1Time[current1mIndex] + 7 * 3600) * 1000);
-      const pad = n => String(n).padStart(2, '0');
-      document.getElementById('goToDateTimeInput').value =
-        `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
-    }
-    document.getElementById('goToDateModal').classList.add('open');
-  };
-  document.getElementById('dateTimeStatusText').onclick = () => document.getElementById('openGoToModalBtn').click();
-  document.getElementById('closeGoToModalBtn').onclick = () => document.getElementById('goToDateModal').classList.remove('open');
-
-  document.getElementById('confirmGoToBtn').onclick = () => {
-    const val = document.getElementById('goToDateTimeInput').value;
+  // Top-Left Unified Date & Time Picker Handler (TH UTC+7)
+  document.getElementById('startDateTimeInput').onchange = e => {
+    const val = e.target.value;
     if (!val || m1Count === 0) return;
     const [datePart, timePart] = val.split('T');
-    if (!datePart || !timePart) return;
+    if (!datePart) return;
     const [y, m, d] = datePart.split('-').map(Number);
-    const [hh, mm] = timePart.split(':').map(Number);
-    const targetUtcSec = Math.floor(Date.UTC(y, m - 1, d, hh - 7, mm, 0) / 1000);
+    const [hh, mm] = (timePart || '00:00').split(':').map(Number);
+    const targetUtcSec = Math.floor(Date.UTC(y, m - 1, d, (hh || 0) - 7, mm || 0, 0) / 1000);
 
     stopPlay();
     let lo = 0, hi = m1Count - 1;
@@ -3057,8 +3030,6 @@
       restoreBotTimelineToTime(m1Time[newIdx]);
     }
     current1mIndex = newIdx;
-    document.getElementById('startDateInput').value = datePart;
-    document.getElementById('goToDateModal').classList.remove('open');
     rebuildAllCharts(true);
     updateUI();
     saveCurrentProfile();
@@ -3181,8 +3152,9 @@
     if (!sessionKey || m1Count === 0) return;
 
     stopPlay();
-    const dateVal = document.getElementById('startDateInput').value;
-    if (!dateVal) return;
+    const dtVal = document.getElementById('startDateTimeInput').value;
+    if (!dtVal) return;
+    const dateVal = dtVal.split('T')[0];
 
     const [y, m, d] = dateVal.split('-').map(Number);
     let targetUtcSec = 0, label = '', color = '#06b6d4';
@@ -4454,20 +4426,7 @@
     saveCurrentProfile();
   };
 
-  document.getElementById('startDateInput').onchange = e => {
-    const targetSec = Math.floor(Date.parse(e.target.value) / 1000);
-    if (!isNaN(targetSec) && m1Count > 0) {
-      let lo = 0, hi = m1Count - 1;
-      while (lo < hi) {
-        const mid = (lo + hi) >> 1;
-        if (m1Time[mid] < targetSec) lo = mid + 1; else hi = mid;
-      }
-      const newIdx = Math.max(50, Math.min(m1Count - 1, lo));
-      if (newIdx < current1mIndex) restoreBotTimelineToTime(m1Time[newIdx]);
-      current1mIndex = newIdx;
-      rebuildAllCharts(true); updateUI(); saveCurrentProfile();
-    }
-  };
+
 
   document.getElementById('applyBalBtn').onclick = () => {
     const val = parseFloat(document.getElementById('initBalInput').value);
